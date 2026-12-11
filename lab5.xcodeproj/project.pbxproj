@@ -6,8 +6,17 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A17A58E430A70F55005690AD /* QuoteViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17A58E330A70E37005690AD /* QuoteViewModel.swift */; };
+		A17A58E530A70F5E005690AD /* QuoteServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17A58E130A70DFA005690AD /* QuoteServices.swift */; };
+		A17A58E630A70F64005690AD /* Quote.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17A58E230A70E18005690AD /* Quote.swift */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		A17A58D030A70D05005690AD /* lab5.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = lab5.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A17A58E130A70DFA005690AD /* QuoteServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteServices.swift; sourceTree = "<group>"; };
+		A17A58E230A70E18005690AD /* Quote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Quote.swift; sourceTree = "<group>"; };
+		A17A58E330A70E37005690AD /* QuoteViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteViewModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -32,6 +41,9 @@
 		A17A58C730A70D04005690AD = {
 			isa = PBXGroup;
 			children = (
+				A17A58E030A70D60005690AD /* ViewModels */,
+				A17A58DF30A70D51005690AD /* Services */,
+				A17A58DE30A70D2F005690AD /* Models */,
 				A17A58D230A70D05005690AD /* lab5 */,
 				A17A58D130A70D05005690AD /* Products */,
 			);
@@ -43,6 +55,30 @@
 				A17A58D030A70D05005690AD /* lab5.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A17A58DE30A70D2F005690AD /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				A17A58E230A70E18005690AD /* Quote.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		A17A58DF30A70D51005690AD /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				A17A58E130A70DFA005690AD /* QuoteServices.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		A17A58E030A70D60005690AD /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				A17A58E330A70E37005690AD /* QuoteViewModel.swift */,
+			);
+			path = ViewModels;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -119,6 +155,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A17A58E530A70F5E005690AD /* QuoteServices.swift in Sources */,
+				A17A58E430A70F55005690AD /* QuoteViewModel.swift in Sources */,
+				A17A58E630A70F64005690AD /* Quote.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
