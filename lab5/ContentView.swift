@@ -1,19 +1,24 @@
 import SwiftUI
-
+import Combine
 struct ContentView: View {
     @StateObject private var viewModel = QuoteViewModel()
+    @StateObject private var settings = AppSettings()
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
-                HStack {                                   // ← вставити сюди
-                        Spacer()
-                        Text("Авто-переклад")
-                            .font(.subheadline)
-                        Toggle("Авто-переклад", isOn: $viewModel.autoTranslate)
-                            .labelsHidden()
-                            .tint(.green)
-                    }
+                Text("Факти про Чака")
+                    .font(.largeTitle.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack {
+                    Spacer()
+                    Text("Авто-переклад").font(.subheadline)
+                    Toggle("Авто-переклад", isOn: $viewModel.autoTranslate)
+                        .labelsHidden()
+                        .tint(.green)
+                }
+
                 Picker("Категорія", selection: $viewModel.selectedCategory) {
                     Text("Будь-яка").tag("")
                     ForEach(viewModel.categories, id: \.self) { category in
@@ -31,25 +36,41 @@ struct ContentView: View {
                 } label: {
                     Label("Новий факт", systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
+                        .foregroundStyle(.white)      // ← додай
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(viewModel.isLoading)
             }
             .padding()
-            .navigationTitle("Факти про Чака")
-            
+            .foregroundStyle(settings.textColor.color)
+            .background(settings.background.color.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        FavoritesView(viewModel: viewModel, settings: settings)
+                    } label: {
+                        Image(systemName: "heart.text.square")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        SettingsView(settings: settings)
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                }
+            }
             .task { await viewModel.start() }
             .onChange(of: viewModel.selectedCategory) { _, _ in
                 Task { await viewModel.loadQuote() }
             }
             .onChange(of: viewModel.autoTranslate) { _, isOn in
-                // Щойно перемикач увімкнули, перекладаємо факт, що вже на екрані
-                if isOn {
-                    Task { await viewModel.translateCurrentIfNeeded() }
-                }
+                if isOn { Task { await viewModel.translateCurrentIfNeeded() } }
             }
         }
+        .tint(settings.textColor.tint)
     }
 
     @ViewBuilder
@@ -63,23 +84,20 @@ struct ContentView: View {
                     .foregroundStyle(.tint)
 
                 Text(viewModel.translatedText ?? quote.value)
-                    .font(.title2)
+                    .font(.system(size: settings.fontSize))
+                    .foregroundStyle(settings.textColor.color)
                     .multilineTextAlignment(.center)
 
-                if let category = quote.categories.first {
-                    Text(category.capitalized)
-                        .font(.caption)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(.thinMaterial, in: Capsule())
+                Button {
+                    viewModel.toggleFavorite()
+                } label: {
+                    Image(systemName: viewModel.isFavorite ? "heart.fill" : "heart")
+                        .font(.title2)
+                        .foregroundStyle(.red)
                 }
 
-                // Авто-режим: кнопки немає, лише індикатор, поки йде переклад.
-                // Ручний режим: показуємо кнопку перекладу.
                 if viewModel.autoTranslate {
-                    if viewModel.isTranslating {
-                        ProgressView()
-                    }
+                    if viewModel.isTranslating { ProgressView() }
                 } else {
                     Button {
                         Task { await viewModel.toggleTranslation() }
@@ -106,11 +124,201 @@ struct ContentView: View {
             }
         } else if let error = viewModel.errorMessage {
             VStack(spacing: 12) {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.largeTitle)
+                Image(systemName: "exclamationmark.triangle").font(.largeTitle)
                 Text(error).multilineTextAlignment(.center)
             }
             .foregroundStyle(.red)
+        }
+    }
+}
+
+enum BackgroundOption: String, CaseIterable, Identifiable {
+    case system, cream, mint, sky
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .system: "Системний"
+        case .cream: "Кремовий"
+        case .mint: "М'ятний"
+        case .sky: "Небесний"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .system: Color(.systemBackground)
+        case .cream: Color(red: 1.0, green: 0.97, blue: 0.88)
+        case .mint: Color(red: 0.88, green: 0.97, blue: 0.92)
+        case .sky: Color(red: 0.88, green: 0.94, blue: 1.0)
+        }
+    }
+}
+
+enum TextOption: String, CaseIterable, Identifiable {
+    case primary, blue, green, brown
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .primary: "Звичайний"
+        case .blue: "Синій"
+        case .green: "Зелений"
+        case .brown: "Коричневий"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .primary: .primary
+        case .blue: .blue
+        case .green: .green
+        case .brown: .brown
+        }
+    }
+    var tint: Color? { self == .primary ? nil : color }
+}
+
+@MainActor
+final class AppSettings: ObservableObject {
+    @Published var fontSize: Double {
+        didSet { UserDefaults.standard.set(fontSize, forKey: "fontSize") }
+    }
+    @Published var background: BackgroundOption {
+        didSet { UserDefaults.standard.set(background.rawValue, forKey: "background") }
+    }
+    @Published var textColor: TextOption {
+        didSet { UserDefaults.standard.set(textColor.rawValue, forKey: "textColor") }
+    }
+
+    // При старті читаємо збережені значення (або беремо типові)
+    init() {
+        let d = UserDefaults.standard
+        fontSize = d.object(forKey: "fontSize") as? Double ?? 22
+        background = BackgroundOption(rawValue: d.string(forKey: "background") ?? "") ?? .system
+        textColor = TextOption(rawValue: d.string(forKey: "textColor") ?? "") ?? .primary
+    }
+
+    func reset() {
+        fontSize = 22
+        background = .system
+        textColor = .primary
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        Form {
+            Section("Розмір шрифту: \(Int(settings.fontSize))") {
+                Slider(value: $settings.fontSize, in: 16...40, step: 1)
+                Text("Приклад тексту")
+                    .font(.system(size: settings.fontSize))
+                    .foregroundStyle(settings.textColor.color)
+            }
+            Section("Фон") {
+                Picker("Колір фону", selection: $settings.background) {
+                    ForEach(BackgroundOption.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            Section("Текст") {
+                Picker("Колір тексту", selection: $settings.textColor) {
+                    ForEach(TextOption.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            Section {
+                Button("Скинути налаштування", role: .destructive) { settings.reset() }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(settings.background.color.ignoresSafeArea())
+        .foregroundStyle(settings.textColor.color)
+        .tint(settings.textColor.tint)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Налаштування")
+                    .font(.headline)
+                    .foregroundStyle(settings.textColor.color)
+            }
+        }
+    }
+}
+
+struct FavoriteRow: View {
+    let item: Quote
+    @ObservedObject var viewModel: QuoteViewModel
+    @ObservedObject var settings: AppSettings
+
+    private var translated: String? { viewModel.favoriteTranslations[item.id] }
+    private var showsOriginal: Bool { viewModel.originalIDs.contains(item.id) }
+    private var isTranslating: Bool { viewModel.translatingIDs.contains(item.id) }
+
+    private var displayText: String {
+        guard let translated else { return item.value }
+        if viewModel.autoTranslate || !showsOriginal { return translated }
+        return item.value
+    }
+
+    private var buttonTitle: String {
+        let showsTranslation = translated != nil && !showsOriginal
+        return showsTranslation ? "Показати оригінал" : "Перекласти українською"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(displayText)
+                .font(.system(size: settings.fontSize))
+                .foregroundStyle(settings.textColor.color)
+
+            if isTranslating {
+                ProgressView()
+            } else if !viewModel.autoTranslate {
+                Button {
+                    Task { await viewModel.toggleFavoriteTranslation(item) }
+                } label: {
+                    Label(buttonTitle, systemImage: "character.bubble")
+                }
+                .buttonStyle(.bordered)
+                .font(.footnote)
+            }
+        }
+        .task {
+            if viewModel.autoTranslate && translated == nil {
+                await viewModel.toggleFavoriteTranslation(item)
+            }
+        }
+    }
+}
+
+struct FavoritesView: View {
+    @ObservedObject var viewModel: QuoteViewModel
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        List {
+            if let error = viewModel.favoritesError {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+            ForEach(viewModel.favorites) { item in
+                FavoriteRow(item: item, viewModel: viewModel, settings: settings)
+                    .listRowBackground(Color.clear)
+            }
+            .onDelete { viewModel.removeFavorites(at: $0) }
+        }
+        .scrollContentBackground(.hidden)
+        .background(settings.background.color.ignoresSafeArea())
+        .overlay {
+            if viewModel.favorites.isEmpty {
+                ContentUnavailableView("Немає обраних", systemImage: "heart")
+            }
+        }
+        .foregroundStyle(settings.textColor.color)
+        .tint(settings.textColor.tint)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Обране")
+                    .font(.headline)
+                    .foregroundStyle(settings.textColor.color)
+            }
         }
     }
 }

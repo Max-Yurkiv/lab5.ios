@@ -4,9 +4,15 @@ import Combine
 @MainActor
 final class QuoteViewModel: ObservableObject {
     @Published var quote: Quote?
+    @Published var favorites: [Quote] = []
+    private let storage = FavoritesStorage()
     @Published var translatedText: String?    // nil означає «показуємо оригінал»
     @Published var isTranslating = false
     @Published var categories: [String] = []
+    @Published var favoriteTranslations: [String: String] = [:]
+    @Published var originalIDs: Set<String> = []
+    @Published var translatingIDs: Set<String> = []
+    @Published var favoritesError: String?
     @Published var selectedCategory = ""
     @Published var isLoading = false
     @Published var errorMessage: String?
@@ -15,6 +21,46 @@ final class QuoteViewModel: ObservableObject {
     @Published var autoTranslate: Bool {
         didSet { UserDefaults.standard.set(autoTranslate, forKey: Self.autoTranslateKey) }
     }
+        var isFavorite: Bool { favorites.contains { $0.id == quote?.id } }
+
+        func toggleFavorite() {
+            guard let quote else { return }
+            if let i = favorites.firstIndex(where: { $0.id == quote.id }) {
+                favorites.remove(at: i)
+            } else {
+                favorites.append(quote)
+            }
+            storage.save(favorites)
+        }
+
+    func removeFavorites(at offsets: IndexSet) {
+        for i in offsets.sorted(by: >) {
+            favorites.remove(at: i)
+        }
+        storage.save(favorites)
+    }
+
+    func toggleFavoriteTranslation(_ item: Quote) async {
+        favoritesError = nil
+        if favoriteTranslations[item.id] != nil {
+            if originalIDs.contains(item.id) {
+                originalIDs.remove(item.id)
+            } else {
+                originalIDs.insert(item.id)
+            }
+            return
+        }
+        guard !translatingIDs.contains(item.id) else { return }
+        translatingIDs.insert(item.id)
+        originalIDs.remove(item.id)
+        do {
+            favoriteTranslations[item.id] = try await service.translate(item.value, to: "uk")
+        } catch {
+            favoritesError = error.localizedDescription
+        }
+        translatingIDs.remove(item.id)
+    }
+    
 
     private let service: QuoteServiceProtocol
     private let cacheKey = "cachedFact"
@@ -24,6 +70,7 @@ final class QuoteViewModel: ObservableObject {
         self.service = service ?? QuoteService()
         // Відновлюємо збережений стан перемикача
         self.autoTranslate = UserDefaults.standard.bool(forKey: Self.autoTranslateKey)
+        self.favorites = storage.load()
     }
 
     func start() async {

@@ -75,5 +75,23 @@ final class QuoteService: QuoteServiceProtocol {
             throw QuoteError.badStatus(http.statusCode)
         }
         return try JSONDecoder().decode(T.self, from: data)
+        
+        
+    }
+}
+
+final class FavoritesStorage {
+    private let url = FileManager.default
+        .urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("favorites.json")
+
+    func load() -> [Quote] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([Quote].self, from: data)) ?? []
+    }
+
+    func save(_ items: [Quote]) {
+        guard let data = try? JSONEncoder().encode(items) else { return }
+        try? data.write(to: url, options: .atomic)
     }
 }
